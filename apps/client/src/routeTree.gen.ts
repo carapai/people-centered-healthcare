@@ -36,6 +36,7 @@ import { Route as PlacesReportingRouteImport } from './routes/places.reporting'
 import { Route as PlacesRolesRouteImport } from './routes/places.roles'
 import { Route as PortalIndexRouteImport } from './routes/portal.index'
 import { Route as PortalCallbackRouteImport } from './routes/portal.callback'
+import { Route as PrototypeProgramDesignerRouteImport } from './routes/prototype.program-designer'
 import { Route as ReceptionIndexRouteImport } from './routes/reception.index'
 import { Route as ReceptionQueuesRouteImport } from './routes/reception.queues'
 import { Route as RegistryReviewsRouteImport } from './routes/registry.reviews'
@@ -207,6 +208,12 @@ const PortalCallbackRoute = PortalCallbackRouteImport.update({
   path: '/portal/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrototypeProgramDesignerRoute =
+  PrototypeProgramDesignerRouteImport.update({
+    id: '/prototype/program-designer',
+    path: '/prototype/program-designer',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ReceptionIndexRoute = ReceptionIndexRouteImport.update({
   id: '/reception/',
   path: '/reception/',
@@ -411,6 +418,7 @@ export interface FileRoutesByFullPath {
   '/places/reporting': typeof PlacesReportingRoute
   '/places/roles': typeof PlacesRolesRoute
   '/portal/callback': typeof PortalCallbackRoute
+  '/prototype/program-designer': typeof PrototypeProgramDesignerRoute
   '/reception/queues': typeof ReceptionQueuesRoute
   '/registry/reviews': typeof RegistryReviewsRoute
   '/stock/equipment': typeof StockEquipmentRoute
@@ -475,6 +483,7 @@ export interface FileRoutesByTo {
   '/places/reporting': typeof PlacesReportingRoute
   '/places/roles': typeof PlacesRolesRoute
   '/portal/callback': typeof PortalCallbackRoute
+  '/prototype/program-designer': typeof PrototypeProgramDesignerRoute
   '/reception/queues': typeof ReceptionQueuesRoute
   '/registry/reviews': typeof RegistryReviewsRoute
   '/stock/equipment': typeof StockEquipmentRoute
@@ -540,6 +549,7 @@ export interface FileRoutesById {
   '/places/reporting': typeof PlacesReportingRoute
   '/places/roles': typeof PlacesRolesRoute
   '/portal/callback': typeof PortalCallbackRoute
+  '/prototype/program-designer': typeof PrototypeProgramDesignerRoute
   '/reception/queues': typeof ReceptionQueuesRoute
   '/registry/reviews': typeof RegistryReviewsRoute
   '/stock/equipment': typeof StockEquipmentRoute
@@ -606,6 +616,7 @@ export interface FileRouteTypes {
     | '/places/reporting'
     | '/places/roles'
     | '/portal/callback'
+    | '/prototype/program-designer'
     | '/reception/queues'
     | '/registry/reviews'
     | '/stock/equipment'
@@ -670,6 +681,7 @@ export interface FileRouteTypes {
     | '/places/reporting'
     | '/places/roles'
     | '/portal/callback'
+    | '/prototype/program-designer'
     | '/reception/queues'
     | '/registry/reviews'
     | '/stock/equipment'
@@ -734,6 +746,7 @@ export interface FileRouteTypes {
     | '/places/reporting'
     | '/places/roles'
     | '/portal/callback'
+    | '/prototype/program-designer'
     | '/reception/queues'
     | '/registry/reviews'
     | '/stock/equipment'
@@ -799,6 +812,7 @@ export interface RootRouteChildren {
   PlacesReportingRoute: typeof PlacesReportingRoute
   PlacesRolesRoute: typeof PlacesRolesRoute
   PortalCallbackRoute: typeof PortalCallbackRoute
+  PrototypeProgramDesignerRoute: typeof PrototypeProgramDesignerRoute
   ReceptionQueuesRoute: typeof ReceptionQueuesRoute
   RegistryReviewsRoute: typeof RegistryReviewsRoute
   StockEquipmentRoute: typeof StockEquipmentRoute
@@ -1026,6 +1040,13 @@ declare module '@tanstack/react-router' {
       path: '/portal/callback'
       fullPath: '/portal/callback'
       preLoaderRoute: typeof PortalCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prototype/program-designer': {
+      id: '/prototype/program-designer'
+      path: '/prototype/program-designer'
+      fullPath: '/prototype/program-designer'
+      preLoaderRoute: typeof PrototypeProgramDesignerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reception/': {
@@ -1303,6 +1324,7 @@ const rootRouteChildren: RootRouteChildren = {
   PlacesReportingRoute: PlacesReportingRoute,
   PlacesRolesRoute: PlacesRolesRoute,
   PortalCallbackRoute: PortalCallbackRoute,
+  PrototypeProgramDesignerRoute: PrototypeProgramDesignerRoute,
   ReceptionQueuesRoute: ReceptionQueuesRoute,
   RegistryReviewsRoute: RegistryReviewsRoute,
   StockEquipmentRoute: StockEquipmentRoute,
