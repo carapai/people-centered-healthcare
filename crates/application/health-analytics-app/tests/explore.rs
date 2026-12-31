@@ -292,10 +292,10 @@ fn an_indicator_s_threshold_bands_reach_the_explorer() {
     let band = |from: Option<&str>, to: Option<&str>, tone: &str| {
         let mut parts = Vec::new();
         if let Some(from) = from {
-            parts.push(serde_json::json!({ "url": "from", "valueDecimal": serde_json::Number::from_string_unchecked(from.into()) }));
+            parts.push(serde_json::json!({ "url": "from", "valueDecimal": from.parse::<serde_json::Number>().expect("a decimal") }));
         }
         if let Some(to) = to {
-            parts.push(serde_json::json!({ "url": "to", "valueDecimal": serde_json::Number::from_string_unchecked(to.into()) }));
+            parts.push(serde_json::json!({ "url": "to", "valueDecimal": to.parse::<serde_json::Number>().expect("a decimal") }));
         }
         parts.push(serde_json::json!({ "url": "tone", "valueCode": tone }));
         serde_json::json!({ "url": health_analytics_app::THRESHOLD, "extension": parts })
