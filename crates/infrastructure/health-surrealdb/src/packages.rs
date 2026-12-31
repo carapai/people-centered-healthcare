@@ -5,6 +5,9 @@
 //! Central's recorded copy of the DHIS2 instance's metadata (migration `0065_dhis2_metadata`;
 //! #560) is kept here too: what Validation checks a Report's DHIS2 mappings against.
 //!
+//! Facility settings' pending requests (migration `0067_override_requests`; #833; ADR 0067) are
+//! kept here too, at central only: each as JSON, with its scope and status.
+//!
 //! Package activation records (migration `0049_package_activation`; #89) are kept here too: on
 //! central, where publication issues them, and on every node they reach by sync.
 
@@ -487,5 +490,54 @@ impl SurrealTx {
             )
             .await?;
         Ok(first(rows))
+    }
+
+    /// Keeps override request `id` (`scope` as text, `status`, asked for at `requested_at`, RFC
+    /// 3339) as `data`, replacing what was kept under `id`.
+    pub async fn put_override_request(
+        &mut self,
+        id: &str,
+        scope: &str,
+        status: &str,
+        requested_at: &str,
+        data: &str,
+    ) -> Result<(), WriteError> {
+        self.run(
+            "UPSERT type::record('override_request', $id) CONTENT { scope: $scope, \
+             status: $status, requested_at: <datetime>$requested_at, data: $data } \
+             RETURN VALUE record::id(id)",
+            vec![
+                ("id", id.to_owned()),
+                ("scope", scope.to_owned()),
+                ("status", status.to_owned()),
+                ("requested_at", requested_at.to_owned()),
+                ("data", data.to_owned()),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
+    /// The JSON of override request `id`, if any.
+    pub async fn override_request(&mut self, id: &str) -> Result<Option<String>, StoreError> {
+        let rows = self
+            .rows(
+                "SELECT VALUE [data] FROM type::record('override_request', $id)",
+                vec![("id", id.to_owned())],
+            )
+            .await?;
+        Ok(first(rows))
+    }
+
+    /// The JSON of every override request with `status`, oldest asked for first.
+    pub async fn override_requests(&mut self, status: &str) -> Result<Vec<String>, StoreError> {
+        let rows = self
+            .rows(
+                "SELECT VALUE [data] FROM override_request WHERE status = $status \
+                 ORDER BY requested_at, id",
+                vec![("status", status.to_owned())],
+            )
+            .await?;
+        Ok(all(rows))
     }
 }

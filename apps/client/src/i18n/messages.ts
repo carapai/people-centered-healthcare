@@ -840,6 +840,87 @@ export const placesMessages = defineMessages<PlacesValues>({
   plFlag_sharedWith: { id: 'app.places.reporting.flag.shared', defaultMessage: '{facility} is also set to org unit {orgUnit}.', description: 'HMIS reporting settings page: two facilities are set to one org unit ID' },
 })
 
+type FacilitySettingsValues = {
+  fsTitle: {}
+  fsLoading: {}
+  fsForbidden: {}
+  fsNoLayer: {}
+  fsFailed: { reason: string }
+  fsIntro: { place: string }
+  fsIntroDistrict: { place: string }
+  fsReadOnly: {}
+  fsNoPoints: {}
+  fsClass_presentation: {}
+  fsClass_operational: {}
+  fsClass_clinicallyVisible: {}
+  fsAppliesAtOnce: {}
+  fsNeedsApproval: {}
+  fsApply: { count: number }
+  fsApplied: { version: string }
+  fsRequested: {}
+  fsDefault: { value: string }
+  fsInherited: { value: string }
+  fsSetHere: { value: string }
+  fsProblem: { problem: string }
+  fsUseInherited: { value: string }
+  fsMoveUp: { code: string }
+  fsMoveDown: { code: string }
+  fsOrphaned: {}
+  fsRemove: {}
+  fsPending: {}
+  fsWaiting: {}
+  fsRequestBy: { who: string; place: string; at: string }
+  fsRequestFrom: { who: string; place: string; at: string }
+  fsChangeTo: { key: string; value: string }
+  fsChangeRemoved: { key: string }
+  fsReason: {}
+  fsApprove: {}
+  fsReject: {}
+  fsReviews: {}
+  fsNoReviews: {}
+}
+
+// The Facility settings page (features/facility-settings; ADR 0067; #833).
+export const facilitySettingsMessages = defineMessages<FacilitySettingsValues>({
+  fsTitle: { id: 'app.facilitySettings.title', defaultMessage: 'Facility settings', description: 'Facility settings page heading and home link (#833)' },
+  fsLoading: { id: 'app.facilitySettings.loading', defaultMessage: 'Loading…', description: 'Facility settings: loading' },
+  fsForbidden: { id: 'app.facilitySettings.forbidden', defaultMessage: 'Your role does not include changing facility settings.', description: 'Facility settings: the user lacks configuration.override' },
+  fsNoLayer: { id: 'app.facilitySettings.noLayer', defaultMessage: 'Settings are set at a facility or a district. Sign in for one to change its settings.', description: 'Facility settings: a region or national session has no settings of its own' },
+  fsFailed: { id: 'app.facilitySettings.failed', defaultMessage: 'The request failed: {reason}', description: 'Facility settings: a request failed' },
+  fsIntro: { id: 'app.facilitySettings.intro', defaultMessage: 'What {place} may adjust in the packages it uses. Each setting stays within the values its package allows.', description: 'Facility settings: what the page does, at a facility' },
+  fsIntroDistrict: { id: 'app.facilitySettings.introDistrict', defaultMessage: 'What {place} sets for its facilities in the packages they use. A facility may set its own value over the district’s.', description: 'Facility settings: what the page does, at a district' },
+  fsReadOnly: { id: 'app.facilitySettings.readOnly', defaultMessage: 'You can read these settings. Changing them needs the facility settings permission.', description: 'Facility settings: read only' },
+  fsNoPoints: { id: 'app.facilitySettings.noPoints', defaultMessage: 'No package in use here has settings to adjust.', description: 'Facility settings: no override points' },
+  fsClass_presentation: { id: 'app.facilitySettings.class.presentation', defaultMessage: 'Presentation', description: 'Facility settings: class of override point' },
+  fsClass_operational: { id: 'app.facilitySettings.class.operational', defaultMessage: 'Operations', description: 'Facility settings: class of override point' },
+  fsClass_clinicallyVisible: { id: 'app.facilitySettings.class.clinicallyVisible', defaultMessage: 'Care patients receive', description: 'Facility settings: class of override point (clinically visible)' },
+  fsAppliesAtOnce: { id: 'app.facilitySettings.appliesAtOnce', defaultMessage: 'Changes here apply as soon as you apply them.', description: 'Facility settings: presentation and operational changes apply at once' },
+  fsNeedsApproval: { id: 'app.facilitySettings.needsApproval', defaultMessage: 'Changes here wait until a district or national reviewer approves them.', description: 'Facility settings: clinically visible changes need approval' },
+  fsApply: { id: 'app.facilitySettings.apply', defaultMessage: '{count, plural, =0 {Apply changes} one {Apply # change} other {Apply # changes}}', description: 'Facility settings: apply button' },
+  fsApplied: { id: 'app.facilitySettings.applied', defaultMessage: 'Applied as {version}.', description: 'Facility settings: changes published and activated' },
+  fsRequested: { id: 'app.facilitySettings.requested', defaultMessage: 'Sent for approval. The change applies once a reviewer approves it.', description: 'Facility settings: clinically visible changes wait' },
+  fsDefault: { id: 'app.facilitySettings.default', defaultMessage: 'Package default: {value}.', description: 'Facility settings: the point default' },
+  fsInherited: { id: 'app.facilitySettings.inherited', defaultMessage: 'District setting: {value}.', description: 'Facility settings: what a facility inherits from its district' },
+  fsSetHere: { id: 'app.facilitySettings.setHere', defaultMessage: 'Set here: {value}.', description: 'Facility settings: the scope own value' },
+  fsProblem: { id: 'app.facilitySettings.problem', defaultMessage: 'The package no longer allows this value: {problem}. Change or remove it.', description: 'Facility settings: a value a newer base no longer allows' },
+  fsUseInherited: { id: 'app.facilitySettings.useInherited', defaultMessage: 'Stop setting it here ({value})', description: 'Facility settings: remove the scope own value' },
+  fsMoveUp: { id: 'app.facilitySettings.moveUp', defaultMessage: 'Move {code} up', description: 'Facility settings: reorder button' },
+  fsMoveDown: { id: 'app.facilitySettings.moveDown', defaultMessage: 'Move {code} down', description: 'Facility settings: reorder button' },
+  fsOrphaned: { id: 'app.facilitySettings.orphaned', defaultMessage: 'Settings no package declares any more', description: 'Facility settings: orphaned settings heading' },
+  fsRemove: { id: 'app.facilitySettings.remove', defaultMessage: 'Remove', description: 'Facility settings: remove an orphaned setting' },
+  fsPending: { id: 'app.facilitySettings.pending', defaultMessage: 'Waiting for approval', description: 'Facility settings: pending requests heading' },
+  fsWaiting: { id: 'app.facilitySettings.waiting', defaultMessage: 'Waiting for a district or national reviewer.', description: 'Facility settings: a pending request' },
+  fsRequestBy: { id: 'app.facilitySettings.requestBy', defaultMessage: 'Asked for by {who} on {at}:', description: 'Facility settings: a pending request of this scope' },
+  fsRequestFrom: { id: 'app.facilitySettings.requestFrom', defaultMessage: '{place}: asked for by {who} on {at}:', description: 'Facility settings: a request a reviewer decides' },
+  fsChangeTo: { id: 'app.facilitySettings.changeTo', defaultMessage: '{key} to {value}', description: 'Facility settings: one requested change' },
+  fsChangeRemoved: { id: 'app.facilitySettings.changeRemoved', defaultMessage: '{key} back to what it inherits', description: 'Facility settings: one requested removal' },
+  fsReason: { id: 'app.facilitySettings.reason', defaultMessage: 'Reason, to reject', description: 'Facility settings: the rejection reason field' },
+  fsApprove: { id: 'app.facilitySettings.approve', defaultMessage: 'Approve', description: 'Facility settings: approve a request' },
+  fsReject: { id: 'app.facilitySettings.reject', defaultMessage: 'Reject', description: 'Facility settings: reject a request' },
+  fsReviews: { id: 'app.facilitySettings.reviews', defaultMessage: 'Requests to review', description: 'Facility settings: the reviewer queue heading' },
+  fsNoReviews: { id: 'app.facilitySettings.noReviews', defaultMessage: 'No request is waiting in your area.', description: 'Facility settings: empty reviewer queue' },
+})
+
 type ExplorerValues = {
   exTitle: {}
   exLoading: {}

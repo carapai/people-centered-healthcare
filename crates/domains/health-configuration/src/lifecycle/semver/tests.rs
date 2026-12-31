@@ -28,6 +28,7 @@ fn release(at: &str) -> Release {
             ("tests/visit.json".into(), "t1".into()),
         ]),
         translations: None,
+        points: None,
     }
 }
 
@@ -333,6 +334,7 @@ fn pack(at: &str, major: u64, entries: &[(&str, &str)]) -> Release {
         artefacts: BTreeMap::new(),
         files: BTreeMap::from([(TRANSLATIONS.into(), format!("{entries:?}"))]),
         translations: None,
+        points: None,
     };
     let entries = entries
         .iter()
@@ -397,4 +399,103 @@ fn a_language_pack_takes_semver_of_its_own() {
         diff.changes,
         [(Change::TargetMajor { from: 2, to: 3 }, Bump::Major)]
     );
+}
+
+fn base(at: &str, points: Vec<crate::overrides::Point>) -> Release {
+    Release {
+        version: version(at),
+        kind: PackageKind::Program,
+        dependencies: BTreeMap::new(),
+        artefacts: BTreeMap::new(),
+        files: BTreeMap::from([(crate::overrides::OVERRIDE_POINTS.into(), at.into())]),
+        translations: None,
+        points: None,
+    }
+    .with_points(points)
+}
+
+fn tracing(minimum: i64) -> crate::overrides::Point {
+    use crate::overrides::{Allowed, Class, Point, Type, Value};
+    Point {
+        key: "tracing.missed-visit-days".into(),
+        kind: Type::Integer,
+        default: Value::Integer(minimum),
+        allowed: Some(Allowed::Range {
+            minimum,
+            maximum: 28,
+        }),
+        class: Class::ClinicallyVisible,
+        description: None,
+    }
+}
+
+#[test]
+fn publishing_a_minor_version_that_narrows_or_removes_an_override_point_is_refused() {
+    use crate::overrides::PointChange;
+    let latest = base("2.0.0", vec![tracing(14)]);
+
+    // Narrowing 14–28 to 21–28 in a minor version is refused, naming the point.
+    let narrowed = check(&latest, &base("2.1.0", vec![tracing(21)]), &BTreeMap::new())
+        .expect_err("a narrowed point needs a major");
+    assert!(
+        narrowed.contains(&BumpProblem::OverridePoint {
+            key: "tracing.missed-visit-days".into(),
+            change: PointChange::Narrowed,
+            latest: version("2.0.0"),
+            next: version("2.1.0"),
+            actual: Bump::Minor,
+        }),
+        "{narrowed:?}"
+    );
+    assert!(
+        narrowed[0..].iter().any(|p| p.to_string()
+            == "the override point tracing.missed-visit-days is narrowed, which needs a major version, but 2.1.0 is a minor bump from 2.0.0"),
+        "{narrowed:?}"
+    );
+
+    // Removing it in a minor version is refused too.
+    let removed = check(&latest, &base("2.1.0", Vec::new()), &BTreeMap::new())
+        .expect_err("a removed point needs a major");
+    assert!(
+        removed.iter().any(|p| matches!(
+            p,
+            BumpProblem::OverridePoint {
+                change: PointChange::Removed,
+                ..
+            }
+        )),
+        "{removed:?}"
+    );
+
+    // Either goes through as a major version.
+    let diff =
+        check(&latest, &base("3.0.0", vec![tracing(21)]), &BTreeMap::new()).expect("a major");
+    assert_eq!(
+        diff.changes,
+        [(
+            Change::OverridePoint {
+                key: "tracing.missed-visit-days".into(),
+                nature: PointChange::Narrowed
+            },
+            Bump::Major
+        )]
+    );
+
+    // Widening it, or adding a point, is a minor.
+    let widened =
+        check(&latest, &base("2.1.0", vec![tracing(7)]), &BTreeMap::new()).expect("a minor");
+    assert_eq!(widened.required, Bump::Minor);
+    let mut more = tracing(14);
+    more.key = "tracing.attempts".into();
+    let added = check(
+        &latest,
+        &base("2.1.0", vec![tracing(14), more]),
+        &BTreeMap::new(),
+    )
+    .expect("a minor");
+    assert_eq!(added.required, Bump::Minor);
+    // Unchanged declarations need nothing of their own.
+    let same =
+        check(&latest, &base("2.0.1", vec![tracing(14)]), &BTreeMap::new()).expect("a patch");
+    assert_eq!(same.required, Bump::None);
 }

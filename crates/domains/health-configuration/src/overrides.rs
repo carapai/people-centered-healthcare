@@ -16,14 +16,22 @@
 //!   ([`SettingProblem::Undeclared`]), as is a value the point does not allow. Publication checks
 //!   an override package against the latest published version of each base it names, and
 //!   activation of a base version in a scope is blocked while an override there is orphaned or
-//!   outside the new values.
+//!   outside the new values. Removing or narrowing a point needs a major version of the base
+//!   ([`point_changes`], read by the semver check).
+//! - **Facility settings** (ADR 0067): a scope's admin asks for [`SettingChange`]s. Those of
+//!   presentation and operational points are applied at once ([`apply`] on top of the scope's
+//!   settings, published as the next version); clinically visible ones wait in a [`Request`]
+//!   until a district or central reviewer approves it ([`split`]). Each scope has one override
+//!   package, named by [`package_for`].
 
 use std::collections::BTreeSet;
 use std::fmt;
 
+use health_time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::package::{INDEX, MANIFEST, PACKAGE_JSON, PackageKind};
+use crate::activation::Scope;
+use crate::package::{INDEX, MANIFEST, PACKAGE_JSON, PackageKind, valid_name};
 
 /// Where a base package declares its override points, under the package root.
 pub const OVERRIDE_POINTS: &str = "configuration/override-points.json";
@@ -463,6 +471,92 @@ pub fn bases(settings: &[Setting]) -> BTreeSet<&str> {
         .collect()
 }
 
+/// How a declared point changed from one version of its base package to the next: what the
+/// semver check weighs (configuration.md § Overrides). Removing or narrowing a point can break a
+/// scope's setting, so it needs a major version; anything else a minor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PointChange {
+    /// A new point.
+    Added,
+    /// A point no longer declared: settings of it are orphaned.
+    Removed,
+    /// A point that no longer allows every value it allowed: another type, a smaller range or
+    /// list, or an order of other codes (a stored order would leave a new code out).
+    Narrowed,
+    /// A point whose default, class, description or widened values changed.
+    Changed,
+}
+
+impl fmt::Display for PointChange {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Added => "added",
+            Self::Removed => "removed",
+            Self::Narrowed => "narrowed",
+            Self::Changed => "changed",
+        })
+    }
+}
+
+impl PointChange {
+    /// Whether a scope's setting may stop being valid: a removed or narrowed point.
+    pub fn breaks(self) -> bool {
+        matches!(self, Self::Removed | Self::Narrowed)
+    }
+}
+
+/// Whether `after` still allows every value `before` allowed.
+fn keeps_values(before: &Point, after: &Point) -> bool {
+    if before.kind != after.kind {
+        return false;
+    }
+    let (Some(was), Some(now)) = (&before.allowed, &after.allowed) else {
+        // A boolean allows true and false in every version.
+        return before.allowed.is_none() && after.allowed.is_none();
+    };
+    match (before.kind, was, now) {
+        (Type::Order, Allowed::Values { values: a }, Allowed::Values { values: b }) => {
+            a.iter().collect::<BTreeSet<_>>() == b.iter().collect::<BTreeSet<_>>()
+        }
+        (
+            _,
+            Allowed::Range { minimum, maximum },
+            Allowed::Range {
+                minimum: low,
+                maximum: high,
+            },
+        ) => low <= minimum && high >= maximum,
+        (_, Allowed::Range { minimum, maximum }, Allowed::Values { values }) => {
+            // Never more numbers to look at than the list holds.
+            maximum.saturating_sub(*minimum) < i64::try_from(values.len()).unwrap_or(i64::MAX)
+                && (*minimum..=*maximum).all(|n| now.contains(&Value::Integer(n)))
+        }
+        (_, Allowed::Values { values }, _) => values.iter().all(|value| now.contains(value)),
+    }
+}
+
+/// How each point changed from `before` to `after`, by key; unchanged points are left out.
+pub fn point_changes(before: &[Point], after: &[Point]) -> Vec<(String, PointChange)> {
+    let mut changes = Vec::new();
+    for point in before {
+        match after.iter().find(|p| p.key == point.key) {
+            None => changes.push((point.key.clone(), PointChange::Removed)),
+            Some(now) if now == point => {}
+            Some(now) if !keeps_values(point, now) => {
+                changes.push((point.key.clone(), PointChange::Narrowed));
+            }
+            Some(_) => changes.push((point.key.clone(), PointChange::Changed)),
+        }
+    }
+    for point in after {
+        if !before.iter().any(|p| p.key == point.key) {
+            changes.push((point.key.clone(), PointChange::Added));
+        }
+    }
+    changes
+}
+
 /// Why a package breaks the override rules, whatever its files say.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum OverrideProblem {
@@ -513,6 +607,190 @@ pub fn package_problems(
         }
     }
     problems
+}
+
+/// One change a scope's admin asks for: a point's new value, or `None` to stop setting it, so
+/// the scope takes what it inherits again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SettingChange {
+    /// The base package that declares the point.
+    pub package: String,
+    /// The point's key.
+    pub key: String,
+    /// The value chosen; `None` removes the setting.
+    #[serde(default)]
+    pub value: Option<Value>,
+}
+
+/// `settings` with `changes` applied key by key: a value replaces the setting of its point, or
+/// adds one; `None` removes it. The other settings stay as they were, in their order.
+pub fn apply(settings: &[Setting], changes: &[SettingChange]) -> Vec<Setting> {
+    let mut applied = settings.to_vec();
+    for change in changes {
+        let at = applied
+            .iter()
+            .position(|s| s.package == change.package && s.key == change.key);
+        match (&change.value, at) {
+            (Some(value), Some(at)) => applied[at].value = value.clone(),
+            (Some(value), None) => applied.push(Setting {
+                package: change.package.clone(),
+                key: change.key.clone(),
+                value: value.clone(),
+            }),
+            (None, Some(at)) => {
+                applied.remove(at);
+            }
+            (None, None) => {}
+        }
+    }
+    applied
+}
+
+/// Whether a change of a point of `class` is applied by the admin alone (presentation,
+/// operational) or waits for a reviewer (clinically visible). A point no longer declared
+/// (`None`) may only be removed, and its removal is applied at once.
+pub fn applies_at_once(class: Option<Class>) -> bool {
+    !matches!(class, Some(Class::ClinicallyVisible))
+}
+
+/// `changes` split into those applied at once and those that wait for a reviewer, by the class
+/// `class_of` gives each change's point.
+pub fn split(
+    changes: &[SettingChange],
+    class_of: impl Fn(&SettingChange) -> Option<Class>,
+) -> (Vec<SettingChange>, Vec<SettingChange>) {
+    changes
+        .iter()
+        .cloned()
+        .partition(|change| applies_at_once(class_of(change)))
+}
+
+/// The override package of `scope`, under the country prefix `prefix` (the first part of the
+/// base package names, e.g. `ug`): `ug.facility.kam013` or `ug.district.<code>`. `None` for a
+/// scope with no override layer (national, a program) or a code that cannot name a package.
+pub fn package_for(prefix: &str, scope: &Scope) -> Option<String> {
+    let name = match scope {
+        Scope::Facility { facility } => format!("{prefix}.facility.{}", facility.to_lowercase()),
+        Scope::District { district } => format!("{prefix}.district.{}", district.to_lowercase()),
+        Scope::National | Scope::Program { .. } => return None,
+    };
+    valid_name(&name).then_some(name)
+}
+
+/// Where a request for clinically visible changes stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum RequestStatus {
+    /// Waiting for a district or central reviewer.
+    Pending,
+    /// Approved, applied and published.
+    Approved,
+    /// Turned down, with why.
+    Rejected,
+}
+
+impl fmt::Display for RequestStatus {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Pending => "pending",
+            Self::Approved => "approved",
+            Self::Rejected => "rejected",
+        })
+    }
+}
+
+/// A scope's clinically visible changes, waiting for a reviewer with `metadata.review` and
+/// `metadata.approve` at the district or central (ADR 0067). Once approved they are applied key
+/// by key on top of the scope's settings then, and published as its next version.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Request {
+    /// Its id.
+    pub id: String,
+    /// The scope whose settings it changes.
+    pub scope: Scope,
+    /// The scope's override package.
+    pub package: String,
+    /// What it changes.
+    pub changes: Vec<SettingChange>,
+    /// Who asked.
+    pub requested_by: String,
+    /// When.
+    pub requested_at: Timestamp,
+    /// Where it stands.
+    pub status: RequestStatus,
+    /// Who approved or rejected it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decided_by: Option<String>,
+    /// When.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decided_at: Option<Timestamp>,
+    /// Why it was rejected.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// The override package version that applied it, `name@version`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub published: Option<String>,
+}
+
+/// Why a request cannot be decided.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum RequestRefused {
+    /// Already approved or rejected.
+    #[error("the request is already {0}")]
+    Decided(RequestStatus),
+    /// The person who asked tried to decide it.
+    #[error("whoever asked for a change may not approve or reject it")]
+    Requester,
+    /// A rejection without a reason, or no one deciding.
+    #[error("who decides, and why a request is rejected, must be given")]
+    Incomplete,
+}
+
+impl Request {
+    fn decide(&mut self, by: &str, now: Timestamp) -> Result<(), RequestRefused> {
+        if self.status != RequestStatus::Pending {
+            return Err(RequestRefused::Decided(self.status));
+        }
+        if by.trim().is_empty() {
+            return Err(RequestRefused::Incomplete);
+        }
+        if by == self.requested_by {
+            return Err(RequestRefused::Requester);
+        }
+        self.decided_by = Some(by.to_owned());
+        self.decided_at = Some(now);
+        Ok(())
+    }
+
+    /// Whether `by` may decide it now.
+    pub fn decidable(&self, by: &str) -> Result<(), RequestRefused> {
+        self.clone().decide(by, self.requested_at)
+    }
+
+    /// `by`, who did not ask, approves it; `published` applied it.
+    pub fn approve(
+        &mut self,
+        by: &str,
+        published: &str,
+        now: Timestamp,
+    ) -> Result<(), RequestRefused> {
+        self.decide(by, now)?;
+        self.status = RequestStatus::Approved;
+        self.published = Some(published.to_owned());
+        Ok(())
+    }
+
+    /// `by`, who did not ask, rejects it for `reason`.
+    pub fn reject(&mut self, by: &str, reason: &str, now: Timestamp) -> Result<(), RequestRefused> {
+        if reason.trim().is_empty() {
+            return Err(RequestRefused::Incomplete);
+        }
+        self.decide(by, now)?;
+        self.status = RequestStatus::Rejected;
+        self.reason = Some(reason.trim().to_owned());
+        Ok(())
+    }
 }
 
 #[cfg(test)]

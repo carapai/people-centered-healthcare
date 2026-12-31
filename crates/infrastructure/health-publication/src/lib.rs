@@ -72,7 +72,12 @@
 //! - **Override points** (ADR 0026, ADR 0067; #507): validation checks an override package's
 //!   settings against the latest published version of each base package they name, and
 //!   [`Publications::activate`] refuses a base version that would orphan, or put outside its
-//!   values, a setting of an override in effect in an overlapping scope.
+//!   values, a setting of an override in effect in an overlapping scope. The semver check
+//!   compares a base package's points one by one: removing or narrowing one needs a major
+//!   version.
+//! - [`settings`] is the Facility settings page's (ADR 0067; #833): a scope's points, its
+//!   presentation and operational changes published and activated at once with the admin as
+//!   their approver, and its clinically visible ones kept as requests until a reviewer approves.
 //!
 //! - [`studio`] is what the Studio shows of it (#492): the package list, one package read from
 //!   top to bottom, and the actions the signed-in person may take, each refused one with why.
@@ -119,6 +124,7 @@ mod indicators;
 mod population;
 mod programs;
 mod reports;
+pub mod settings;
 pub mod studio;
 pub mod terminology;
 mod workflows;
@@ -281,6 +287,15 @@ fn release(packed: &Packed) -> Option<Release> {
                 .map(|read| read.entries)
                 .unwrap_or_default();
             release.with_translations(Translations::of(major, &entries))
+        }
+        // A base package's override points are compared one by one (ADR 0067); an unreadable
+        // declarations file is already a publication problem, and stays a file here.
+        (PackageKind::Override, _) => release,
+        _ if packed.files.contains_key(overrides::OVERRIDE_POINTS) => {
+            match health_packages::overrides::points(&packed.files) {
+                Ok(points) => release.with_points(points),
+                Err(_) => release,
+            }
         }
         _ => release,
     })

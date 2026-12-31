@@ -158,7 +158,12 @@ sequenceDiagram
   - The schemas are `override-points/1` and `overrides/1`. An override package has no dependencies and holds only `configuration/overrides.json`, so it keeps working across base versions while its values stay allowed.
   - Validation checks an override package against the latest published version of each base it names.
   - `Publications::activate` refuses a base version that orphans, or puts outside its values, a setting of an override in effect in an overlapping scope. Central does not know which district a facility is in, so the node checks the rest when it switches (`health-activation`).
-  - Not yet: the Facility settings page, Apply and pending requests, and the semver rule for a narrowed point.
+  - The semver check compares a base package's points one by one (`overrides::point_changes`): a removed or narrowed point (another type, fewer values, an order of other codes) needs a major version, and a minor or patch is refused naming the point; anything else is a minor.
+- **In code (#833):**
+  - `Lifecycle::self_approve` lets an override package's holder review and approve it themselves; `health_publication::settings` uses it only for presentation and operational changes.
+  - `Publications::change_settings` checks each change against the points the bases active along the scope's chain declare, applies the presentation and operational ones key by key on top of the scope's latest version, and publishes and activates it as the next minor version (`<prefix>.facility.<code>` or `<prefix>.district.<code>`, the prefix being the base package's first name part). Clinically visible changes become one `overrides::Request`, kept in `override_request` (migration 0067) and audited; `approve_override_request` applies it on top of the version current then, with the requester as author and the reviewer as reviewer and approver.
+  - Central's `/api/facility-settings` serves the page for the session's facility, or its district for a district session; changes need `configuration.override`, and requests are decided by someone holding `metadata.review` and `metadata.approve` at a district or central over a scope in their area. The client's page is `/facility-settings`.
+  - Not yet: central (`metadata.manage`) fixing a facility's broken overrides on its behalf with a reason.
 
 ## Signing
 

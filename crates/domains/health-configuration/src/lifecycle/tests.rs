@@ -630,3 +630,41 @@ fn a_comment_joins_the_history_without_moving_the_draft() {
         Err(Refused::Stage(Stage::Withdrawn))
     );
 }
+
+#[test]
+fn an_override_packages_holder_may_approve_it_themselves_and_nobody_else_may() {
+    let mut lifecycle = draft(PackageKind::Override);
+    assert_eq!(
+        lifecycle.self_approve("ann", now()),
+        Err(Refused::Stage(Stage::Draft))
+    );
+    lifecycle.submit("ann", now()).expect("submitted");
+    lifecycle.validated(vec![], now()).expect("validated");
+    lifecycle.simulated(vec![], now()).expect("simulated");
+    assert_eq!(
+        lifecycle.self_approve("bob", now()),
+        Err(Refused::NotHolder)
+    );
+    let [reviewed, approved] = lifecycle.self_approve("ann", now()).expect("self-approved");
+    assert_eq!(
+        (reviewed.step, reviewed.by.as_str()),
+        (Step::Reviewed, "ann")
+    );
+    assert_eq!(
+        (approved.step, approved.by.as_str()),
+        (Step::Approved, "ann")
+    );
+    assert_eq!(lifecycle.reviewer.as_deref(), Some("ann"));
+    assert!(lifecycle.authors.contains("ann") && lifecycle.approvers.contains("ann"));
+    lifecycle.ready().expect("ready to publish");
+
+    // Any other kind keeps the separation of duties.
+    let mut program = draft(PackageKind::CountryConfiguration);
+    program.submit("ann", now()).expect("submitted");
+    program.validated(vec![], now()).expect("validated");
+    program.simulated(vec![], now()).expect("simulated");
+    assert_eq!(
+        program.self_approve("ann", now()),
+        Err(Refused::NotSelfApprovable)
+    );
+}

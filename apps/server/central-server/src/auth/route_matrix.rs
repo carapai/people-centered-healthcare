@@ -420,6 +420,12 @@ const INVENTORY: &[Mounted] = &[
         ],
     },
     Mounted {
+        file: "central-server/src/settings.rs",
+        prefix: "/api/facility-settings",
+        gate: Gate::Staff,
+        paths: &["/", "/requests", "/requests/{id}/{decision}"],
+    },
+    Mounted {
         file: "health-provisioning/src/routes.rs",
         prefix: "/api",
         gate: Gate::Public,
@@ -531,6 +537,7 @@ fn concrete(prefix: &str, path: &str) -> String {
         .replace("{version}", "1.0.0")
         .replace("{step}", "submit")
         .replace("{action}", "approve")
+        .replace("{decision}", "approve")
         .replace("{kind}", "ServiceRequest")
         .replace("{state}", "triage")
         .replace("{command}", "claim")

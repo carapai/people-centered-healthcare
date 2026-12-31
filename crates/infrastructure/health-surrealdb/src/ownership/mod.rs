@@ -127,6 +127,8 @@ pub const MODULE_TABLES: &[(&str, &str)] = &[
     ("dhis2_metadata", "configuration"),
     // Each facility's HMIS org unit ID and forms reported through the platform (#560).
     ("facility_reporting", "configuration"),
+    // Facility settings' clinically visible changes waiting for a reviewer (#833).
+    ("override_request", "configuration"),
     // Staged software roll-out (#136).
     ("platform_release", "configuration"),
     ("release_rollout", "configuration"),

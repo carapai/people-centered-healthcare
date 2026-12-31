@@ -20,6 +20,17 @@
 //! | A translation is added or dropped | minor |
 //! | The pack targets another major version | major |
 //!
+//! A base package's override points (ADR 0026, ADR 0067) are compared one by one instead of as a
+//! file:
+//!
+//! | Change | Bump at least |
+//! |---|---|
+//! | A point is removed, or narrowed (another type, fewer values, an order of other codes) | major |
+//! | A point is added, or its default, class, description or widened values change | minor |
+//!
+//! A removed or narrowed point under a minor or patch bump is also named in its own
+//! [`BumpProblem::OverridePoint`], since a scope's setting of it may stop being valid.
+//!
 //! Each artefact's own bump is checked too, against the [`ContentChange`]s found in its content
 //! (`health-packages`' `bump` module reads the JSON): a removed item is major, a new optional
 //! one minor, a display text a patch.
@@ -41,6 +52,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::language::{Key, TRANSLATIONS, Translations};
+use crate::overrides::{OVERRIDE_POINTS, Point, PointChange, point_changes};
 use crate::package::{
     INDEX, MANIFEST, NotExact, PACKAGE_JSON, PackageContents, PackageKind, Version,
 };
@@ -140,6 +152,8 @@ pub struct Release {
     pub files: BTreeMap<String, String>,
     /// A Language Pack's translations, compared in place of its entries file.
     pub translations: Option<Translations>,
+    /// A base package's override points, compared in place of their declarations file.
+    pub points: Option<Vec<Point>>,
 }
 
 impl Release {
@@ -183,6 +197,7 @@ impl Release {
             artefacts,
             files,
             translations: None,
+            points: None,
         })
     }
 
@@ -191,6 +206,15 @@ impl Release {
     pub fn with_translations(mut self, translations: Translations) -> Self {
         self.files.remove(TRANSLATIONS);
         self.translations = Some(translations);
+        self
+    }
+
+    /// With a base package's override `points`, compared one by one in place of their
+    /// declarations file.
+    #[must_use]
+    pub fn with_points(mut self, points: Vec<Point>) -> Self {
+        self.files.remove(OVERRIDE_POINTS);
+        self.points = Some(points);
         self
     }
 }
@@ -281,6 +305,13 @@ pub enum Change {
         /// What it translates.
         key: Key,
     },
+    /// An override point was added, removed, narrowed or otherwise changed.
+    OverridePoint {
+        /// Its key.
+        key: String,
+        /// How.
+        nature: PointChange,
+    },
 }
 
 /// Why a version may not follow the latest published one.
@@ -323,6 +354,23 @@ pub enum BumpProblem {
         required: Bump,
         /// Every change found, with the bump each needs.
         changes: Vec<ContentChange>,
+    },
+    /// An override point removed or narrowed without a major version: a scope's setting of it
+    /// may stop being valid (ADR 0067).
+    #[error(
+        "the override point {key} is {change}, which needs a major version, but {next} is a {actual} bump from {latest}"
+    )]
+    OverridePoint {
+        /// Its key.
+        key: String,
+        /// How it changed.
+        change: PointChange,
+        /// The latest published version.
+        latest: Version,
+        /// The version checked.
+        next: Version,
+        /// The bump taken.
+        actual: Bump,
     },
     /// A published `url|version` with other content.
     #[error("{0} changed without a new version")]
@@ -581,6 +629,35 @@ pub fn check(
 
     if let (Some(before), Some(after)) = (&latest.translations, &next.translations) {
         translation_changes(before, after, &mut changes);
+    }
+
+    if latest.points.is_some() || next.points.is_some() {
+        let none = Vec::new();
+        let before = latest.points.as_ref().unwrap_or(&none);
+        let after = next.points.as_ref().unwrap_or(&none);
+        for (key, change) in point_changes(before, after) {
+            let bump = if change.breaks() {
+                Bump::Major
+            } else {
+                Bump::Minor
+            };
+            if change.breaks() && understated(&latest.version, &next.version, bump).is_some() {
+                problems.push(BumpProblem::OverridePoint {
+                    key: key.clone(),
+                    change,
+                    latest: latest.version.clone(),
+                    next: next.version.clone(),
+                    actual: Bump::between(&latest.version, &next.version),
+                });
+            }
+            changes.push((
+                Change::OverridePoint {
+                    key,
+                    nature: change,
+                },
+                bump,
+            ));
+        }
     }
 
     let required = needed(
