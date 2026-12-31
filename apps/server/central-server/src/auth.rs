@@ -403,6 +403,20 @@ pub(crate) fn routes(
                     subject_layer,
                 )),
             );
+            // The Facility settings page (#833; ADR 0067), at central only, beside the Studio.
+            api = api.nest(
+                "/facility-settings",
+                crate::settings::router(
+                    fhir_store.clone(),
+                    publications(fhir_store.clone(), blobs.clone()),
+                    studio_signer(),
+                )
+                .layer(axum::middleware::from_fn(signed_in))
+                .layer(axum::middleware::from_fn_with_state(
+                    subjects.clone(),
+                    subject_layer,
+                )),
+            );
         }
         // The facility registry's places (#869): the session's area, and the NHFR import.
         api = api.nest(
@@ -1139,6 +1153,8 @@ pub(crate) fn gate(ready: Arc<OnceCell<Router>>) -> Router {
         .route_service("/api/pharmacy/{*rest}", service.clone())
         .route_service("/api/laboratory/{*rest}", service.clone())
         .route_service("/api/studio/{*rest}", service.clone())
+        .route_service("/api/facility-settings", service.clone())
+        .route_service("/api/facility-settings/{*rest}", service.clone())
         .route_service("/api/places/{*rest}", service.clone())
         .route_service("/api/assignments/{*rest}", service.clone())
         .route_service("/api/analytics/{*rest}", service.clone())

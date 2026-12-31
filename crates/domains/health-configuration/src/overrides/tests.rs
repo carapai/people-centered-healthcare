@@ -304,3 +304,211 @@ fn an_override_package_holds_only_its_settings() {
         [OverrideProblem::Declares("language".into())]
     );
 }
+
+#[test]
+fn a_point_is_narrowed_when_a_value_it_allowed_is_no_longer_allowed() {
+    let changed = |before: Point, after: Point| point_changes(&[before], &[after]);
+    let key = |change| vec![("tracing.missed-visit-days".to_owned(), change)];
+    let range = |minimum, maximum| {
+        let mut point = tracing();
+        point.allowed = Some(Allowed::Range { minimum, maximum });
+        point.default = Value::Integer(minimum);
+        point
+    };
+    assert_eq!(changed(tracing(), tracing()), []);
+    assert_eq!(
+        changed(range(14, 28), range(21, 28)),
+        key(PointChange::Narrowed)
+    );
+    assert_eq!(
+        changed(range(14, 28), range(14, 21)),
+        key(PointChange::Narrowed)
+    );
+    assert_eq!(
+        changed(range(14, 28), range(7, 35)),
+        key(PointChange::Changed)
+    );
+    // A range listed value by value keeps its values; a shorter list does not.
+    let mut listed = range(14, 16);
+    listed.allowed = Some(Allowed::Values {
+        values: (14..=16).map(Value::Integer).collect(),
+    });
+    assert_eq!(
+        changed(range(14, 16), listed.clone()),
+        key(PointChange::Changed)
+    );
+    assert_eq!(changed(range(14, 17), listed), key(PointChange::Narrowed));
+    // Another type is narrowed.
+    let mut code = tracing();
+    code.kind = Type::Code;
+    assert_eq!(changed(tracing(), code), key(PointChange::Narrowed));
+
+    // A list of codes loses one; an order gains one, which a stored order would leave out.
+    let columns_key = |change| vec![("worklist.columns".to_owned(), change)];
+    let with = |codes: &[&str]| {
+        let mut point = columns();
+        point.allowed = Some(Allowed::Values {
+            values: codes.iter().map(|c| Value::Code((*c).into())).collect(),
+        });
+        point
+    };
+    assert_eq!(
+        changed(columns(), with(&["name", "age", "waiting", "phone"])),
+        columns_key(PointChange::Narrowed)
+    );
+    assert_eq!(
+        changed(columns(), with(&["waiting", "age", "name"])),
+        columns_key(PointChange::Changed)
+    );
+    let mut codes = columns();
+    codes.kind = Type::Codes;
+    let mut more = with(&["name", "age", "waiting", "phone"]);
+    more.kind = Type::Codes;
+    assert_eq!(
+        changed(codes.clone(), more.clone()),
+        columns_key(PointChange::Changed)
+    );
+    assert_eq!(changed(more, codes), columns_key(PointChange::Narrowed));
+
+    // Removed and added points; a new class or default is a change.
+    assert_eq!(
+        point_changes(&[tracing(), gates()], &[gates(), columns()]),
+        vec![
+            ("tracing.missed-visit-days".to_owned(), PointChange::Removed),
+            ("worklist.columns".to_owned(), PointChange::Added),
+        ]
+    );
+    let mut presentation = gates();
+    presentation.class = Class::Presentation;
+    assert_eq!(
+        point_changes(&[gates()], &[presentation]),
+        vec![("financial-gates".to_owned(), PointChange::Changed)]
+    );
+    assert!(PointChange::Removed.breaks() && PointChange::Narrowed.breaks());
+    assert!(!PointChange::Added.breaks() && !PointChange::Changed.breaks());
+}
+
+fn change(key: &str, value: Option<Value>) -> SettingChange {
+    SettingChange {
+        package: "ug.moh.anc".into(),
+        key: key.into(),
+        value,
+    }
+}
+
+#[test]
+fn changes_apply_key_by_key_on_top_of_a_scopes_settings() {
+    let settings = vec![
+        setting("financial-gates", Value::Boolean(false)),
+        setting("tracing.missed-visit-days", Value::Integer(21)),
+    ];
+    let applied = apply(
+        &settings,
+        &[
+            change("tracing.missed-visit-days", Some(Value::Integer(14))),
+            change("financial-gates", None),
+            change("worklist.columns", Some(Value::Codes(vec!["age".into()]))),
+            change("never.set", None),
+        ],
+    );
+    assert_eq!(
+        applied,
+        vec![
+            setting("tracing.missed-visit-days", Value::Integer(14)),
+            setting("worklist.columns", Value::Codes(vec!["age".into()])),
+        ]
+    );
+}
+
+#[test]
+fn clinically_visible_changes_wait_and_the_others_apply_at_once() {
+    let points = [tracing(), columns(), gates()];
+    let class_of = |c: &SettingChange| points.iter().find(|p| p.key == c.key).map(|p| p.class);
+    let (now, later) = split(
+        &[
+            change("worklist.columns", None),
+            change("tracing.missed-visit-days", Some(Value::Integer(21))),
+            change("financial-gates", Some(Value::Boolean(false))),
+            // An orphaned setting may be removed at once.
+            change("triage.retired", None),
+        ],
+        class_of,
+    );
+    let keys =
+        |changes: &[SettingChange]| changes.iter().map(|c| c.key.clone()).collect::<Vec<_>>();
+    assert_eq!(
+        keys(&now),
+        ["worklist.columns", "financial-gates", "triage.retired"]
+    );
+    assert_eq!(keys(&later), ["tracing.missed-visit-days"]);
+}
+
+#[test]
+fn each_scope_has_one_override_package() {
+    let facility = Scope::Facility {
+        facility: "KAM013".into(),
+    };
+    assert_eq!(
+        package_for("ug", &facility).as_deref(),
+        Some("ug.facility.kam013")
+    );
+    let district = Scope::District {
+        district: "district-kampala".into(),
+    };
+    assert_eq!(
+        package_for("ug", &district).as_deref(),
+        Some("ug.district.district-kampala")
+    );
+    assert_eq!(package_for("ug", &Scope::National), None);
+    let odd = Scope::Facility {
+        facility: "KAM 013".into(),
+    };
+    assert_eq!(package_for("ug", &odd), None);
+}
+
+#[test]
+fn a_request_is_decided_once_by_someone_who_did_not_ask() {
+    let at: Timestamp = "2026-11-25T09:00:00Z".parse().expect("timestamp");
+    let mut request = Request {
+        id: "r1".into(),
+        scope: Scope::Facility {
+            facility: "KAM013".into(),
+        },
+        package: "ug.facility.kam013".into(),
+        changes: vec![change(
+            "tracing.missed-visit-days",
+            Some(Value::Integer(21)),
+        )],
+        requested_by: "ann".into(),
+        requested_at: at,
+        status: RequestStatus::Pending,
+        decided_by: None,
+        decided_at: None,
+        reason: None,
+        published: None,
+    };
+    assert_eq!(
+        request.approve("ann", "ug.facility.kam013@1.1.0", at),
+        Err(RequestRefused::Requester)
+    );
+    assert_eq!(
+        request.reject("rita", " ", at),
+        Err(RequestRefused::Incomplete)
+    );
+    request.decidable("rita").expect("rita may decide");
+    request
+        .approve("rita", "ug.facility.kam013@1.1.0", at)
+        .expect("approved");
+    assert_eq!(request.status, RequestStatus::Approved);
+    assert_eq!(
+        request.published.as_deref(),
+        Some("ug.facility.kam013@1.1.0")
+    );
+    assert_eq!(
+        request.reject("bob", "too short", at),
+        Err(RequestRefused::Decided(RequestStatus::Approved))
+    );
+    let json = serde_json::to_value(&request).expect("json");
+    assert_eq!(json["status"], "approved");
+    assert_eq!(json["requestedBy"], "ann");
+}

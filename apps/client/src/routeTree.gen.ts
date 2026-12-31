@@ -17,6 +17,7 @@ import { Route as ConsultationRouteImport } from './routes/consultation'
 import { Route as DashboardsRouteImport } from './routes/dashboards'
 import { Route as EnrollRouteImport } from './routes/enroll'
 import { Route as ExploreRouteImport } from './routes/explore'
+import { Route as FacilitySettingsRouteImport } from './routes/facility-settings'
 import { Route as FormsRouteImport } from './routes/forms'
 import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as LaboratoryRouteImport } from './routes/laboratory'
@@ -110,6 +111,11 @@ const EnrollRoute = EnrollRouteImport.update({
 const ExploreRoute = ExploreRouteImport.update({
   id: '/explore',
   path: '/explore',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FacilitySettingsRoute = FacilitySettingsRouteImport.update({
+  id: '/facility-settings',
+  path: '/facility-settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FormsRoute = FormsRouteImport.update({
@@ -393,6 +399,7 @@ export interface FileRoutesByFullPath {
   '/dashboards': typeof DashboardsRoute
   '/enroll': typeof EnrollRoute
   '/explore': typeof ExploreRoute
+  '/facility-settings': typeof FacilitySettingsRoute
   '/forms': typeof FormsRoute
   '/inbox': typeof InboxRoute
   '/laboratory': typeof LaboratoryRoute
@@ -457,6 +464,7 @@ export interface FileRoutesByTo {
   '/dashboards': typeof DashboardsRoute
   '/enroll': typeof EnrollRoute
   '/explore': typeof ExploreRoute
+  '/facility-settings': typeof FacilitySettingsRoute
   '/forms': typeof FormsRoute
   '/inbox': typeof InboxRoute
   '/laboratory': typeof LaboratoryRoute
@@ -522,6 +530,7 @@ export interface FileRoutesById {
   '/dashboards': typeof DashboardsRoute
   '/enroll': typeof EnrollRoute
   '/explore': typeof ExploreRoute
+  '/facility-settings': typeof FacilitySettingsRoute
   '/forms': typeof FormsRoute
   '/inbox': typeof InboxRoute
   '/laboratory': typeof LaboratoryRoute
@@ -588,6 +597,7 @@ export interface FileRouteTypes {
     | '/dashboards'
     | '/enroll'
     | '/explore'
+    | '/facility-settings'
     | '/forms'
     | '/inbox'
     | '/laboratory'
@@ -652,6 +662,7 @@ export interface FileRouteTypes {
     | '/dashboards'
     | '/enroll'
     | '/explore'
+    | '/facility-settings'
     | '/forms'
     | '/inbox'
     | '/laboratory'
@@ -716,6 +727,7 @@ export interface FileRouteTypes {
     | '/dashboards'
     | '/enroll'
     | '/explore'
+    | '/facility-settings'
     | '/forms'
     | '/inbox'
     | '/laboratory'
@@ -781,6 +793,7 @@ export interface RootRouteChildren {
   DashboardsRoute: typeof DashboardsRoute
   EnrollRoute: typeof EnrollRoute
   ExploreRoute: typeof ExploreRoute
+  FacilitySettingsRoute: typeof FacilitySettingsRoute
   FormsRoute: typeof FormsRoute
   InboxRoute: typeof InboxRoute
   LaboratoryRoute: typeof LaboratoryRoute
@@ -893,6 +906,13 @@ declare module '@tanstack/react-router' {
       path: '/explore'
       fullPath: '/explore'
       preLoaderRoute: typeof ExploreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/facility-settings': {
+      id: '/facility-settings'
+      path: '/facility-settings'
+      fullPath: '/facility-settings'
+      preLoaderRoute: typeof FacilitySettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forms': {
@@ -1285,6 +1305,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardsRoute: DashboardsRoute,
   EnrollRoute: EnrollRoute,
   ExploreRoute: ExploreRoute,
+  FacilitySettingsRoute: FacilitySettingsRoute,
   FormsRoute: FormsRoute,
   InboxRoute: InboxRoute,
   LaboratoryRoute: LaboratoryRoute,

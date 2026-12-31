@@ -358,6 +358,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0066_facility_reporting",
         sql: include_str!("../migrations/0066_facility_reporting.surql"),
     },
+    Migration {
+        version: 67,
+        name: "0067_override_requests",
+        sql: include_str!("../migrations/0067_override_requests.surql"),
+    },
 ];
 
 /// The ledger of applied migrations, defined before anything else runs.

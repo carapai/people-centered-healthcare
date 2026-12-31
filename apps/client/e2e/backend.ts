@@ -147,7 +147,7 @@ const env = {
   HEALTH_ACCESS_POLICY_FILE: file(
     'access-policy.json',
     JSON.stringify({
-      roles: { clerk: ['Patient.crs', 'caregiver.manage', 'encounters.checkin', 'queues.view'], reviewer: ['Patient.crus', 'registry.review'], storekeeper: ['stock.manage'], cashier: ['payments.cash'], supervisor: ['payments.cash', 'payments.supervise'], nurse: ['workflow.work', 'Questionnaire.rs', 'QuestionnaireResponse.crus', 'Patient.crs', 'queues.view', 'queues.work', 'Observation.crus', 'encounters.manage'], clinician: ['Patient.rs', 'ServiceRequest.rs', 'Appointment.rs', 'AllergyIntolerance.rs', 'Condition.rs', 'MedicationRequest.rs', 'Observation.rs', 'Encounter.rs', 'EpisodeOfCare.rs', 'queues.view', 'queues.work', 'encounters.manage', 'consultation.document', 'orders.request', 'medications.prescribe', 'results.review', 'workflow.work', 'DiagnosticReport.rs', 'Composition.rs', 'careplans.manage'], pharmacist: ['Patient.rs', 'pharmacy.view', 'pharmacy.dispense'], labtech: ['Patient.rs', 'workflow.work', 'laboratory.work', 'laboratory.verify'], studio: ['metadata.review', 'metadata.approve'], district: ['Organization.rs', 'Location.rs', 'reporting.view'], analyst: ['analytics.author'], access: ['access.administer', 'places.manage'], author: ['metadata.author'], approver: ['metadata.approve'], publisher: ['metadata.publish', 'configuration.activate'], admin: ADMIN_PERMISSIONS },
+      roles: { clerk: ['Patient.crs', 'caregiver.manage', 'encounters.checkin', 'queues.view'], reviewer: ['Patient.crus', 'registry.review'], storekeeper: ['stock.manage'], cashier: ['payments.cash'], supervisor: ['payments.cash', 'payments.supervise'], nurse: ['workflow.work', 'Questionnaire.rs', 'QuestionnaireResponse.crus', 'Patient.crs', 'queues.view', 'queues.work', 'Observation.crus', 'encounters.manage'], clinician: ['Patient.rs', 'ServiceRequest.rs', 'Appointment.rs', 'AllergyIntolerance.rs', 'Condition.rs', 'MedicationRequest.rs', 'Observation.rs', 'Encounter.rs', 'EpisodeOfCare.rs', 'queues.view', 'queues.work', 'encounters.manage', 'consultation.document', 'orders.request', 'medications.prescribe', 'results.review', 'workflow.work', 'DiagnosticReport.rs', 'Composition.rs', 'careplans.manage'], pharmacist: ['Patient.rs', 'pharmacy.view', 'pharmacy.dispense'], labtech: ['Patient.rs', 'workflow.work', 'laboratory.work', 'laboratory.verify'], studio: ['metadata.review', 'metadata.approve'], district: ['Organization.rs', 'Location.rs', 'reporting.view'], analyst: ['analytics.author'], access: ['access.administer', 'places.manage'], author: ['metadata.author'], approver: ['metadata.approve'], publisher: ['metadata.publish', 'configuration.activate'], 'facility-admin': ['configuration.override'], 'settings-reviewer': ['metadata.review', 'metadata.approve'], admin: ADMIN_PERMISSIONS },
       labels: [],
     }),
   ),
@@ -232,6 +232,24 @@ if ('HEALTH_PUBLICATION_KEY_FILE' in publication) {
       const done = spawnSync(centralBin, ['package', ...step], { env, stdio: 'inherit' })
       if (done.status !== 0) throw new Error(`${step[0]} of ${id} failed`)
     }
+  }
+}
+// Sample override points (#833; e2e/fixtures/settings), published and activated nationally, so
+// KAM013's facility admin has a presentation, an operational and a clinically visible setting on
+// the Facility settings page.
+if ('HEALTH_PUBLICATION_KEY_FILE' in publication) {
+  const source = resolve(import.meta.dirname, 'fixtures/settings')
+  const id = 'ug.moh.sample-settings@1.0.0'
+  for (const step of [
+    ['draft', source, '--by', author],
+    ['submit', id, '--by', author],
+    ['review', id, '--by', 'e2e-reviewer-cli'],
+    ['approve', id, '--by', 'e2e-approver-cli'],
+    ['publish', id, '--by', 'e2e-publisher-cli'],
+    ['activate', id, '--scope', 'national', '--by', 'e2e-publisher-cli'],
+  ]) {
+    const done = spawnSync(centralBin, ['package', ...step], { env, stdio: 'inherit' })
+    if (done.status !== 0) throw new Error(`${step[0]} of ${id} failed`)
   }
 }
 // A sample Population package for this year (#553; ADR 0071), published with the HMIS lead's one

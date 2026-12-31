@@ -12,7 +12,8 @@ export const USERS = {
   reviewer: { username: 'e2e-reviewer', password: 'patient heron basket ninety', roles: 'reviewer' },
   storekeeper: { username: 'e2e-storekeeper', password: 'copper lantern meadow forty', roles: 'storekeeper' },
   cashier: { username: 'e2e-cashier', password: 'saffron kettle harbour nine', roles: 'cashier' },
-  supervisor: { username: 'e2e-supervisor', password: 'granite willow pocket eleven', roles: 'supervisor' },
+  // The till supervisor is also KAM013's facility admin, who changes its Facility settings (#833).
+  supervisor: { username: 'e2e-supervisor', password: 'granite willow pocket eleven', roles: 'supervisor,facility-admin' },
   nurse: { username: 'e2e-nurse', password: 'amber falcon ladder twelve', roles: 'nurse' },
   clinician: { username: 'e2e-clinician', password: 'velvet otter compass thirty', roles: 'clinician' },
   pharmacist: { username: 'e2e-pharmacist', password: 'linen badger orchard sixty', roles: 'pharmacist' },
@@ -30,7 +31,8 @@ export const USERS = {
   // whose area lists its facilities from the NHFR sample, and reads no patient-level records;
   // it explores the area's indicator summaries (#599), and saves and shares Dashboards
   // (analytics.author, #602).
-  district: { username: 'e2e-district', password: 'kestrel lagoon pillar thirteen', roles: 'district,analyst', place: 'district-kampala' },
+  // It also reviews Kampala's facilities' clinically visible Facility settings (#833).
+  district: { username: 'e2e-district', password: 'kestrel lagoon pillar thirteen', roles: 'district,analyst,settings-reviewer', place: 'district-kampala' },
   // Another district's user, at Wakiso, who may explore but not author: opens what Kampala shares
   // with every district and sees Wakiso's figures (#602).
   wakiso: { username: 'e2e-wakiso', password: 'harrier canyon velvet fourteen', roles: 'district', place: 'district-wakiso' },
@@ -56,6 +58,7 @@ export const ADMIN_PERMISSIONS = [
   'careplans.manage',
   'careplans.view',
   'configuration.activate',
+  'configuration.override',
   'consultation.document',
   'encounters.checkin',
   'encounters.manage',

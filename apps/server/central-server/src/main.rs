@@ -26,6 +26,7 @@ mod recovery;
 mod release;
 mod seed;
 mod seed_media;
+mod settings;
 mod studio;
 
 use std::future::Future;

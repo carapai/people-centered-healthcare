@@ -32,7 +32,10 @@
 //!   - clinical content (national core, terminology, program packages) needs two distinct
 //!     approvers, and configuration (country configuration, overrides) needs one;
 //!   - a Language Pack needs one, by someone who never held its draft, who states in the
-//!     discussion that they read the language (ADR 0066).
+//!     discussion that they read the language (ADR 0066);
+//!   - an override package's presentation and operational settings are applied by the facility
+//!     or district admin alone (ADR 0067): [`Lifecycle::self_approve`] records its holder as
+//!     its reviewer and approver. Which settings qualify is the caller's to check.
 //! - **Publication** needs every approval, and the fingerprint of what was signed must be the one
 //!   approved. A published version is immutable: nothing further happens to it here. Activation
 //!   is a separate, scoped record (#89).
@@ -225,6 +228,9 @@ pub enum Refused {
     /// An author tried to review or approve.
     #[error("an author may not review or approve their own package")]
     Author,
+    /// Self-approval of a package that is not an override package (ADR 0067).
+    #[error("only an override package's own settings may be applied by their author")]
+    NotSelfApprovable,
     /// The same person approved twice.
     #[error("{0} has already approved this package")]
     AlreadyApproved(String),
@@ -711,6 +717,23 @@ impl Lifecycle {
         self.check(Action::Approve, by)?;
         self.approvers.insert(by.to_owned());
         Ok(self.record(Step::Approved, Stage::Approval, by, now))
+    }
+
+    /// The holder, `by`, of an override package in Review reviews and approves it themselves
+    /// (ADR 0067): presentation and operational settings are applied by the admin alone, and
+    /// the records show them as author, reviewer and approver. Whether every setting it changes
+    /// is of those classes is the caller's to check.
+    pub fn self_approve(&mut self, by: &str, now: Timestamp) -> Result<[Record; 2], Refused> {
+        if self.kind != PackageKind::Override {
+            return Err(Refused::NotSelfApprovable);
+        }
+        self.expect(Stage::Review)?;
+        self.holds(by)?;
+        self.reviewer = Some(by.to_owned());
+        let reviewed = self.record(Step::Reviewed, Stage::Approval, by, now);
+        self.approvers.insert(by.to_owned());
+        let approved = self.record(Step::Approved, Stage::Approval, by, now);
+        Ok([reviewed, approved])
     }
 
     /// Whether publication may go ahead: every approval is in.

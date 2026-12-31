@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useIntl } from 'react-intl'
 
-import { accessMessages, areaMessages, explorerMessages, conflictMessages, consultationMessages, edgeStatusMessages, enrollmentMessages, formMessages, inboxMessages, labMessages, messages, pharmacyMessages, placesMessages, receptionMessages, studioMessages, triageMessages, worklistMessages } from '../i18n/messages'
+import { accessMessages, areaMessages, explorerMessages, conflictMessages, consultationMessages, edgeStatusMessages, enrollmentMessages, facilitySettingsMessages, formMessages, inboxMessages, labMessages, messages, pharmacyMessages, placesMessages, receptionMessages, studioMessages, triageMessages, worklistMessages } from '../i18n/messages'
 import { SetPin } from '../features/lock/LockGuard'
 import { usePlatform } from '../platform'
 
@@ -129,6 +129,12 @@ function Home() {
               {platform.capabilities.studio ? (
                 <li>
                   <Link to="/places/reporting">{intl.formatMessage(placesMessages.plReportingTitle)}</Link>
+                </li>
+              ) : null}
+              {/* Facility settings (ADR 0067; #833): a facility's or district's override points, set at central only, not in the Studio. */}
+              {platform.capabilities.studio ? (
+                <li>
+                  <Link to="/facility-settings">{intl.formatMessage(facilitySettingsMessages.fsTitle)}</Link>
                 </li>
               ) : null}
               {/* The Studio is central's only (studio.md § Scope). */}

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://carapai.github.io/people-centered-healthcare/fhir/schema/override-points/1",
+  "points": [
+    {
+      "key": "opd.worklist.columns",
+      "type": "order",
+      "default": ["name", "age", "waiting"],
+      "allowed": { "values": ["name", "age", "waiting"] },
+      "class": "presentation",
+      "description": "OPD worklist columns"
+    },
+    {
+      "key": "opd.slot-minutes",
+      "type": "integer",
+      "default": 15,
+      "allowed": { "values": [10, 15, 20, 30] },
+      "class": "operational",
+      "description": "OPD appointment slot length (minutes)"
+    },
+    {
+      "key": "tracing.missed-visit-days",
+      "type": "integer",
+      "default": 14,
+      "allowed": { "minimum": 14, "maximum": 28 },
+      "class": "clinically-visible",
+      "description": "Days after a missed visit before tracing starts"
+    }
+  ]
+}
